@@ -270,7 +270,7 @@ const FILLER_ITEMS = [
   { item_id: "F25", condition: "Filler_Low",  sentence: "영희가 내일 점심에 학교 앞에서 떡볶이를 먹었다." },
   { item_id: "F26", condition: "Filler_Low",  sentence: "동현이가 전혀 어제 본 시험 문제를 잘 풀었다." },
   { item_id: "F27", condition: "Filler_Low",  sentence: "고양이를 지붕 위에서 새가 크게 울었다." },
-  { item_id: "F28", condition: "Filler_Low",  sentence: "유진이가 어제 밤에 집에서 잠을 잤을 것이다가." },
+  { item_id: "F28", condition: "Filler_Low",  sentence: "유진이가 어제 밤에 침대에서 의자를 자고 있었다." },
   { item_id: "F29", condition: "Filler_Low",  sentence: "결코 성민이가 오늘 오후에 약속 장소에 도착했다." },
   { item_id: "F30", condition: "Filler_Low",  sentence: "책상을 민혁이가 방에서 갑자기 무너졌다." },
   { item_id: "F31", condition: "Filler_Low",  sentence: "어제 오후에 하늘에서 맑은 눈이 내릴 것이다." },
