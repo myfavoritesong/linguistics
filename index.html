@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>한국어 문장 자연스러움 평정 실험</title>
+
+  <!-- jsPsych v8 및 플러그인 CDN -->
+  <script src="https://unpkg.com/jspsych@8"></script>
+  <script src="https://unpkg.com/@jspsych/plugin-html-button-response@2"></script>
+  <script src="https://unpkg.com/@jspsych-contrib/plugin-pipe@0.6"></script>
+  <link href="https://unpkg.com/jspsych@8/css/jspsych.css" rel="stylesheet" />
+
+  <!-- 자극 파일 로드 -->
+  <script src="./stimuli.js"></script>
+
+  <style>
+    body { font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+    .sentence-box {
+      font-size: 1.4rem;
+      line-height: 1.7;
+      margin: 40px auto 32px;
+      padding: 24px 20px;
+      max-width: 720px;
+      background: #f8f9fa;
+      border-radius: 10px;
+      word-break: keep-all;
+    }
+    .scale-anchors {
+      display: flex;
+      justify-content: space-between;
+      max-width: 460px;
+      margin: 0 auto 10px;
+      font-size: 0.9rem;
+      color: #555;
+    }
+    .jspsych-html-button-response-button { margin: 0 4px; }
+    .jspsych-btn { min-width: 44px; padding: 10px 14px; font-size: 1rem; }
+  </style>
+</head>
+<body></body>
+
+<script>
+  const EXP_ID = "Q3IrQ8avN12M"; // ← 1단계에서 복사한 DataPipe Experiment ID 입력
+
+  const jsPsych = initJsPsych({
+    show_progress_bar: true,
+    message_progress_bar: "진행률"
+  });
+
+  // 1) 라틴 방격 배정: 16세트 × 8조건 → 참가자당 세트 중복 없이 조건별 2문항(총 16문항)
+  function buildTargetTrials(listId) {
+    return TARGET_SETS.map((set, itemIdx) => {
+      const condIdx = (itemIdx + listId) % 8;
+      const meta = CONDITIONS[condIdx];
+      return {
+        type: "target",
+        item_id: set.item_id,
+        dependency: meta.dependency,
+        structure: meta.structure,
+        length: meta.length,
+        condition: meta.code,
+        sentence: set.sentences[condIdx]
+      };
+    });
+  }
+
+  // 2) 유사 무작위화: 동일 조건 목표 문항이 연속 배치되지 않도록 섞기
+  function pseudoRandomize(trials, maxAttempts = 5000) {
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const arr = [...trials];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      let valid = true;
+      for (let i = 1; i < arr.length; i++) {
+        if (
+          arr[i].type === "target" &&
+          arr[i - 1].type === "target" &&
+          arr[i].condition === arr[i - 1].condition
+        ) {
+          valid = false;
+          break;
+        }
+      }
+      if (valid) return arr;
+    }
+    return trials;
+  }
+
+  // 3) 7점 척도 시행 생성기
+  function makeJudgmentTrial(item, phase, orderIdx) {
+    return {
+      type: jsPsychHtmlButtonResponse,
+      stimulus: `
+        <div class="sentence-box">${item.sentence}</div>
+        <div class="scale-anchors">
+          <span>1 = 매우 부자연스럽다</span>
+          <span>7 = 매우 자연스럽다</span>
+        </div>
+      `,
+      choices: ["1", "2", "3", "4", "5", "6", "7"],
+      data: {
+        trial_category: "judgment",
+        phase: phase,
+        trial_order: orderIdx,
+        item_id: item.item_id,
+        item_type: item.type || phase,
+        dependency: item.dependency || "NA",
+        structure: item.structure || "NA",
+        length: item.length || "NA",
+        condition: item.condition,
+        sentence: item.sentence
+      },
+      on_finish: (data) => {
+        // 버튼 인덱스(0~6)를 1~7점 척도 값으로 변환해 별도 열로 저장
+        data.rating = data.response + 1;
+      }
+    };
+  }
+
+  async function runExperiment() {
+    const participantId = jsPsych.randomization.randomID(10);
+
+    // DataPipe에서 0~7번 리스트 순차 배정 (로컬 테스트 시 오류 나면 0~7 무작위 대체)
+    let listId;
+    try {
+      listId = await jsPsychPipe.getCondition(EXP_ID);
+    } catch (err) {
+      console.warn("DataPipe 리스트 배정 실패, 임시 무작위 리스트 사용:", err);
+      listId = Math.floor(Math.random() * 8);
+    }
+
+    // 모든 CSV 행에 참가자 ID와 배정 리스트 번호 자동 기록
+    jsPsych.data.addProperties({
+      participant_id: participantId,
+      list_id: listId
+    });
+
+    const timeline = [];
+
+    // 안내 및 동의 화면
+    timeline.push({
+      type: jsPsychHtmlButtonResponse,
+      stimulus: `
+        <div style="max-width:640px; text-align:left; line-height:1.8; margin:0 auto;">
+          <h2>한국어 문장 자연스러움 평정 실험</h2>
+          <p>화면에 제시되는 한국어 문장을 읽고, 모어 화자로서 느끼는 <strong>자연스러움의 정도</strong>를 1점(매우 부자연스럽다)부터 7점(매우 자연스럽다)까지 선택해 주세요.</p>
+          <p>정답은 없으며, 문법 규칙을 따지기보다 처음 읽었을 때의 직관에 따라 응답하시면 됩니다. 먼저 6개의 연습 문항으로 시작합니다.</p>
+        </div>
+      `,
+      choices: ["동의하고 연습 시작하기"]
+    });
+
+    // 연습 6문항
+    PRACTICE_ITEMS.forEach((item, idx) => {
+      timeline.push(makeJudgmentTrial(item, "practice", idx + 1));
+    });
+
+    // 본 실험 안내
+    timeline.push({
+      type: jsPsychHtmlButtonResponse,
+      stimulus: `
+        <div style="max-width:600px; line-height:1.8; margin:0 auto;">
+          <h3>연습이 끝났습니다</h3>
+          <p>이제부터 본 실험(총 48문항)이 시작됩니다. 준비되셨으면 아래 버튼을 눌러 주세요.</p>
+        </div>
+      `,
+      choices: ["본 실험 시작하기"]
+    });
+
+    // 본 문항 48개(목표 16 + 필러 32) 구성 및 유사 무작위화
+    const targets = buildTargetTrials(listId);
+    const fillers = FILLER_ITEMS.map(f => ({ ...f, type: "filler" }));
+    const mainTrials = pseudoRandomize([...targets, ...fillers]);
+
+    mainTrials.forEach((item, idx) => {
+      timeline.push(makeJudgmentTrial(item, "main", idx + 1));
+    });
+
+    // DataPipe로 CSV 저장 (Excel 한글 깨짐 방지를 위해 UTF-8 BOM 추가)
+    timeline.push({
+      type: jsPsychPipe,
+      action: "save",
+      experiment_id: EXP_ID,
+      filename: `${participantId}_list${listId}.csv`,
+      wait_message: "<p>응답을 안전하게 저장하고 있습니다. 창을 닫지 마세요...</p>",
+      data_string: () =>
+        "\uFEFF" + jsPsych.data.get().filter({ trial_category: "judgment" }).csv()
+    });
+
+    // 종료 화면
+    timeline.push({
+      type: jsPsychHtmlButtonResponse,
+      stimulus: `
+        <div style="max-width:600px; line-height:1.8; margin:0 auto;">
+          <h2>실험이 완료되었습니다</h2>
+          <p>소중한 응답 감사합니다. 이제 브라우저 창을 닫으셔도 됩니다.</p>
+        </div>
+      `,
+      choices: ["완료"]
+    });
+
+    jsPsych.run(timeline);
+  }
+
+  runExperiment();
+</script>
+</html>
